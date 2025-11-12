@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Painel de Entregas - NitLagos</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background-color: #fff; color: #000; }
+    header { border-bottom: 4px solid #D32F2F; }
+    .btn-red { background-color: #D32F2F; color: #fff; }
+    .btn-black { background-color: #000; color: #fff; }
+  </style>
+</head>
+<body class="min-h-screen p-6">
+  <div class="max-w-6xl mx-auto">
+    <header class="flex items-center justify-between pb-4 mb-6">
+      <div class="flex items-center gap-4">
+        <img src="logo-nitlagos.png" alt="NitLagos" class="w-16 h-16 object-contain" />
+        <div>
+          <h1 class="text-2xl font-extrabold text-[#D32F2F]">Painel de Entregas</h1>
+          <p class="text-sm text-gray-600">Acompanhamento de notas em rota e carregando</p>
+        </div>
+      </div>
+      <div class="flex gap-3 items-center">
+        <button id="exportCSV" class="btn-black px-3 py-2 rounded shadow">Exportar CSV</button>
+        <button id="clearAll" class="btn-red px-3 py-2 rounded shadow">Limpar</button>
+      </div>
+    </header>
+
+    <main class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <section class="lg:col-span-1 bg-gray-50 p-4 rounded shadow">
+        <h2 class="font-bold mb-3">Adicionar nova nota</h2>
+        <form id="formEntrega" class="space-y-3">
+          <div>
+            <label class="text-sm">CT-e</label>
+            <input id="cte" class="w-full mt-1 p-2 border rounded" placeholder="Número do CT-e" />
+          </div>
+          <div>
+            <label class="text-sm">NF</label>
+            <input id="nf" class="w-full mt-1 p-2 border rounded" placeholder="Número da NF" />
+          </div>
+          <div>
+            <label class="text-sm">Cliente</label>
+            <input id="cliente" class="w-full mt-1 p-2 border rounded" placeholder="Nome do cliente/destino" />
+          </div>
+          <div>
+            <label class="text-sm">Status</label>
+            <select id="status" class="w-full mt-1 p-2 border rounded">
+              <option>Carregando Veículo</option>
+              <option>Em Rota</option>
+              <option>Entregue</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-sm">Motorista</label>
+            <input id="motorista" class="w-full mt-1 p-2 border rounded" placeholder="Nome do motorista" />
+          </div>
+          <div class="flex gap-2">
+            <button type="submit" class="flex-1 btn-red py-2 rounded">Adicionar</button>
+            <button type="reset" class="flex-1 border py-2 rounded">Limpar</button>
+          </div>
+        </form>
+
+        <div class="mt-6">
+          <h3 class="font-semibold">Filtros rápidos</h3>
+          <div class="mt-2 flex gap-2 flex-wrap">
+            <button class="filter-btn px-2 py-1 border rounded" data-filter="all">Todos</button>
+            <button class="filter-btn px-2 py-1 border rounded" data-filter="Carregando Veículo">Carregando</button>
+            <button class="filter-btn px-2 py-1 border rounded" data-filter="Em Rota">Em Rota</button>
+            <button class="filter-btn px-2 py-1 border rounded" data-filter="Entregue">Entregue</button>
+          </div>
+          <div class="mt-3">
+            <input id="busca" placeholder="Buscar por CT-e, NF, cliente ou motorista" class="w-full p-2 border rounded" />
+          </div>
+        </div>
+      </section>
+
+      <section class="lg:col-span-2 bg-white p-4 rounded shadow overflow-x-auto">
+        <h2 class="font-bold mb-3">Notas cadastradas (<span id="totalCount">0</span>)</h2>
+        <table class="min-w-full text-left divide-y divide-gray-200" id="tabelaEntregas">
+          <thead>
+            <tr>
+              <th class="p-2">CT-e</th>
+              <th class="p-2">NF</th>
+              <th class="p-2">Cliente</th>
+              <th class="p-2">Motorista</th>
+              <th class="p-2">Status</th>
+              <th class="p-2">Ações</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-100"></tbody>
+        </table>
+      </section>
+    </main>
+    <footer class="mt-6 text-center text-xs text-gray-500">Painel NitLagos • desenvolvido para uso interno</footer>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'nitlagos_entregas_v1';
+    const form = document.getElementById('formEntrega');
+    const tabela = document.querySelector('#tabelaEntregas tbody');
+    const totalCount = document.getElementById('totalCount');
+    const busca = document.getElementById('busca');
+    let entregas = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    let filtro = 'all';
+
+    const salvar = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(entregas));
+
+    const render = () => {
+      tabela.innerHTML = '';
+      let lista = entregas.filter(it => filtro==='all' || it.status===filtro);
+      if (busca.value) {
+        const q = busca.value.toLowerCase();
+        lista = lista.filter(it => [it.cte,it.nf,it.cliente,it.motorista].some(v => String(v).toLowerCase().includes(q)));
+      }
+      totalCount.textContent = lista.length;
+      lista.forEach(row => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class='p-2'>${row.cte}</td>
+          <td class='p-2'>${row.nf}</td>
+          <td class='p-2'>${row.cliente}</td>
+          <td class='p-2'>${row.motorista}</td>
+          <td class='p-2'>
+            <select class='p-1 border rounded'>
+              <option ${row.status==='Carregando Veículo'?'selected':''}>Carregando Veículo</option>
+              <option ${row.status==='Em Rota'?'selected':''}>Em Rota</option>
+              <option ${row.status==='Entregue'?'selected':''}>Entregue</option>
+            </select>
+          </td>
+          <td class='p-2'>
+            <button class='px-2 py-1 border rounded copiar'>Copiar</button>
+            <button class='px-2 py-1 btn-red rounded remover'>Remover</button>
+          </td>`;
+        tr.querySelector('select').addEventListener('change', e => {
+          row.status = e.target.value; salvar();
+        });
+        tr.querySelector('.remover').addEventListener('click', () => {
+          if(confirm('Remover essa nota?')) {
+            entregas = entregas.filter(it => it.id!==row.id); salvar(); render();
+          }
+        });
+        tr.querySelector('.copiar').addEventListener('click', () => {
+          navigator.clipboard.writeText(`CT-e: ${row.cte} | NF: ${row.nf} | Cliente: ${row.cliente}`);
+        });
+        tabela.appendChild(tr);
+      });
+      if(!lista.length) tabela.innerHTML = `<tr><td colspan='6' class='p-4 text-center text-gray-500'>Nenhuma nota encontrada.</td></tr>`;
+    };
+
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      const cte = document.getElementById('cte').value.trim();
+      const nf = document.getElementById('nf').value.trim();
+      const cliente = document.getElementById('cliente').value.trim();
+      const status = document.getElementById('status').value;
+      const motorista = document.getElementById('motorista').value.trim();
+      if(!cte && !nf) return alert('Informe o número do CT-e ou da NF');
+      entregas.unshift({ id: Date.now(), cte, nf, cliente, status, motorista });
+      salvar(); render(); form.reset();
+    });
+
+    document.getElementById('clearAll').addEventListener('click', () => {
+      if(confirm('Limpar todas as notas cadastradas?')) { entregas=[]; salvar(); render(); }
+    });
+
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => { filtro = btn.dataset.filter; render(); });
+    });
+
+    document.getElementById('exportCSV').addEventListener('click', () => {
+      const header = ['CT-e','NF','Cliente','Status','Motorista'];
+      const rows = entregas.map(e => [e.cte,e.nf,e.cliente,e.status,e.motorista]);
+      const csv = [header,...rows].map(r=>r.map(c=>`"${c}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type:'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'entregas_nitlagos.csv';
+      a.click();
+    });
+
+    busca.addEventListener('input', render);
+    render();
+  </script>
+</body>
+</html>
